@@ -1,0 +1,19 @@
+# Terraform (state and tfvars can hold secrets; do commit .terraform.lock.hcl)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfplan
+crash.log
+
+# Secrets
+.env
+*.pem
+
+# Node
+node_modules/
+
+# Python
+venv/
+.venv/
+__pycache__/
