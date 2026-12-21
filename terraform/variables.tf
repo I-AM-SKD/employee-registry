@@ -15,3 +15,8 @@ variable "db_password" {
   type        = string
   sensitive   = true
 }
+
+variable "my_ip" {
+  description = "The IP address of the machine"
+  type        = string
+}
