@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Employee Registry</title>
+  <style>
+    :root {
+      --bg: #f4f6fb;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --row-hover: #f1f5ff;
+      --error-bg: #fef2f2;
+      --error-text: #b91c1c;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      padding: 48px 16px;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 760px;
+      background: var(--card);
+      border-radius: 14px;
+      box-shadow: 0 4px 24px rgba(15, 23, 42, 0.08);
+      padding: 32px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 24px;
+    }
+
+    h1 { margin: 0; font-size: 1.6rem; }
+    .subtitle { margin: 4px 0 0; color: var(--muted); font-size: 0.95rem; }
+
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 20px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: background 0.15s ease;
+    }
+    button:hover:not(:disabled) { background: var(--accent-hover); }
+    button:disabled { opacity: 0.7; cursor: wait; }
+
+    .spinner {
+      width: 14px; height: 14px;
+      border: 2px solid rgba(255, 255, 255, 0.4);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: none;
+    }
+    button.loading .spinner { display: inline-block; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .status { color: var(--muted); font-size: 0.9rem; margin-bottom: 12px; min-height: 1.2em; }
+
+    .error {
+      display: none;
+      background: var(--error-bg);
+      color: var(--error-text);
+      border-radius: 8px;
+      padding: 12px 16px;
+      margin-bottom: 16px;
+      font-size: 0.95rem;
+    }
+
+    .table-wrap { overflow-x: auto; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+    th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid var(--border); }
+    th {
+      background: #f9fafb;
+      color: var(--muted);
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    tbody tr:hover { background: var(--row-hover); }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+    .empty { text-align: center; color: var(--muted); padding: 40px 0; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <header>
+      <div>
+        <h1>Employee Registry</h1>
+        <p class="subtitle">Names, numbers and salaries from the database</p>
+      </div>
+      <button id="fetchEmployeesBtn" type="button">
+        <span class="spinner" aria-hidden="true"></span>
+        <span class="label">Fetch details</span>
+      </button>
+    </header>
+
+    <div id="error" class="error" role="alert"></div>
+    <div id="status" class="status" aria-live="polite"></div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Name</th>
+            <th>Number</th>
+            <th class="num">Salary</th>
+          </tr>
+        </thead>
+        <tbody id="tbody">
+          <tr><td colspan="4" class="empty">Click "Fetch details" to load employees.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+
+  <script>
+    const btn    = document.getElementById('fetchEmployeesBtn');
+    const label  = btn.querySelector('.label');
+    const tbody  = document.getElementById('tbody');
+    const status = document.getElementById('status');
+    const errBox = document.getElementById('error');
+
+    const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' });
+
+    // Escape text before putting it in HTML, so data can't inject markup
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[c]);
+
+    function setLoading(on) {
+      btn.disabled = on;
+      btn.classList.toggle('loading', on);
+      label.textContent = on ? 'Loading…' : 'Fetch details';
+    }
+
+    btn.addEventListener('click', async () => {
+      setLoading(true);
+      errBox.style.display = 'none';
+      status.textContent = '';
+
+      try {
+        // Relative URL: nginx forwards /api/ to the backend
+        const res = await fetch('/api/employees');
+        if (!res.ok) throw new Error(`Server responded ${res.status}`);
+        const data = await res.json();
+
+        if (data.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="4" class="empty">No employees found.</td></tr>';
+        } else {
+          // Postgres NUMERIC arrives as a string, so convert it before formatting
+          tbody.innerHTML = data.map((e, i) => `
+            <tr>
+              <td>${i + 1}</td>
+              <td>${esc(e.name)}</td>
+              <td>${esc(e.number)}</td>
+              <td class="num">${e.salary == null ? '—' : money.format(Number(e.salary))}</td>
+            </tr>`).join('');
+        }
+        status.textContent = `${data.length} employee${data.length === 1 ? '' : 's'} loaded at ${new Date().toLocaleTimeString()}`;
+      } catch (err) {
+        errBox.textContent = `Could not load employees: ${err.message}`;
+        errBox.style.display = 'block';
+      } finally {
+        setLoading(false);
+      }
+    });
+  </script>
+</body>
+</html>
