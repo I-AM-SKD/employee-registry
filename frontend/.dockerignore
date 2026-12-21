@@ -1,0 +1,7 @@
+# The Dockerfile copies only index.html and nginx.conf; keep everything else out of the build context
+*.env
+.env
+.env.*
+*.pem
+Dockerfile
+.dockerignore

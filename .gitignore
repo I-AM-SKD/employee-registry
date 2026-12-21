@@ -6,9 +6,12 @@
 *.tfplan
 crash.log
 
-# Secrets
+# Secrets: any env file (.env, prod.env, .env.local, ...) and SSH keys
 .env
+.env.*
+*.env
 *.pem
+*.key
 
 # Node
 node_modules/
